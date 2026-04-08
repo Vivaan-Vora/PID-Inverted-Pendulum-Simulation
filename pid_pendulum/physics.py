@@ -82,3 +82,33 @@ def integrate(
     return rk4_step(state, force, dt, params)
 
 
+def compute_lqr_gain(params: PendulumParams) -> np.ndarray | None:
+    """Optional continuous-time LQR gain for comparison.
+
+    Returns a gain matrix K for u = -Kx on state [x, x_dot, theta, theta_dot].
+    """
+
+    if linalg is None:
+        return None
+
+    g = params.gravity
+    m = params.pole_mass
+    M = params.cart_mass
+    l = params.pole_length
+
+    A = np.array(
+        [
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, -(m * g) / M, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [0.0, 0.0, ((M + m) * g) / (M * l), 0.0],
+        ]
+    )
+    B = np.array([[0.0], [1.0 / M], [0.0], [-1.0 / (M * l)]])
+
+    Q = np.diag([0.5, 0.1, 12.0, 0.8])
+    R = np.array([[0.2]])
+
+    p = linalg.solve_continuous_are(A, B, Q, R)
+    k = np.linalg.inv(R) @ B.T @ p
+    return k
