@@ -68,3 +68,17 @@ def rk4_step(state: np.ndarray, force: float, dt: float, params: PendulumParams)
     return state + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
 
 
+def integrate(
+    state: np.ndarray,
+    force: float,
+    dt: float,
+    params: PendulumParams,
+    method: Literal["euler", "rk4"] = "rk4",
+) -> np.ndarray:
+    """Integrate one timestep using the chosen method."""
+
+    if method == "euler":
+        return euler_step(state, force, dt, params)
+    return rk4_step(state, force, dt, params)
+
+
