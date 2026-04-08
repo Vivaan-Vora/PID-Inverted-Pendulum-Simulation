@@ -52,3 +52,19 @@ def cartpole_dynamics(
     return np.array([x_dot, x_ddot, theta_dot, theta_ddot], dtype=float)
 
 
+def euler_step(state: np.ndarray, force: float, dt: float, params: PendulumParams) -> np.ndarray:
+    """Euler integration."""
+
+    return state + dt * cartpole_dynamics(state, force, params)
+
+
+def rk4_step(state: np.ndarray, force: float, dt: float, params: PendulumParams) -> np.ndarray:
+    """Classic RK4 integration."""
+
+    k1 = cartpole_dynamics(state, force, params)
+    k2 = cartpole_dynamics(state + 0.5 * dt * k1, force, params)
+    k3 = cartpole_dynamics(state + 0.5 * dt * k2, force, params)
+    k4 = cartpole_dynamics(state + dt * k3, force, params)
+    return state + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+
+
