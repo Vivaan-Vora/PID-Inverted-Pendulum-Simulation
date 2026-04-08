@@ -24,3 +24,31 @@ class PendulumParams:
     cart_friction: float = 0.05
 
 
+def cartpole_dynamics(
+    state: np.ndarray, force: float, params: PendulumParams
+) -> np.ndarray:
+    """Return [x_dot, x_ddot, theta_dot, theta_ddot] for a state.
+
+    State order is [x, x_dot, theta, theta_dot], where theta=0 is upright.
+    """
+
+    x, x_dot, theta, theta_dot = state
+    del x  # position is not used directly in this model
+
+    total_mass = params.cart_mass + params.pole_mass
+    polemass_length = params.pole_mass * params.pole_length
+    sin_theta = np.sin(theta)
+    cos_theta = np.cos(theta)
+
+    friction_force = -params.cart_friction * x_dot
+    net_force = force + friction_force
+
+    temp = (net_force + polemass_length * theta_dot**2 * sin_theta) / total_mass
+    denom = params.pole_length * (4.0 / 3.0 - params.pole_mass * cos_theta**2 / total_mass)
+
+    theta_ddot = (params.gravity * sin_theta - cos_theta * temp) / denom
+    x_ddot = temp - polemass_length * theta_ddot * cos_theta / total_mass
+
+    return np.array([x_dot, x_ddot, theta_dot, theta_ddot], dtype=float)
+
+
