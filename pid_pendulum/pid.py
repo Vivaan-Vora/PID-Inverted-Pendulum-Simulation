@@ -20,3 +20,21 @@ class PIDConfig:
     anti_windup_gain: float = 0.6
 
 
+class PIDController:
+    """PID controller with anti-windup and derivative filtering."""
+
+    def __init__(self, cfg: PIDConfig) -> None:
+        self.cfg = cfg
+        self.integral = 0.0
+        self.prev_error = 0.0
+        self.prev_measurement = 0.0
+        self.filtered_derivative = 0.0
+        self.initialized = False
+        self.last_terms: Dict[str, float] = {
+            "error": 0.0,
+            "p_term": 0.0,
+            "i_term": 0.0,
+            "d_term": 0.0,
+            "output": 0.0,
+        }
+
