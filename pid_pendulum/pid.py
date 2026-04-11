@@ -38,3 +38,15 @@ class PIDController:
             "output": 0.0,
         }
 
+    def set_gains(self, kp: float, ki: float, kd: float) -> None:
+        self.cfg.kp = float(kp)
+        self.cfg.ki = float(ki)
+        self.cfg.kd = float(kd)
+
+    def reset(self) -> None:
+        self.integral = 0.0
+        self.prev_error = 0.0
+        self.prev_measurement = 0.0
+        self.filtered_derivative = 0.0
+        self.initialized = False
+
