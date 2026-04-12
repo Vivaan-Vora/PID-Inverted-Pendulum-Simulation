@@ -50,3 +50,54 @@ class PIDController:
         self.filtered_derivative = 0.0
         self.initialized = False
 
+    def compute(self, measurement: float, dt: float) -> float:
+        if dt <= 0.0:
+            raise ValueError("dt must be > 0")
+
+        # For this model we define positive error when measured angle is above setpoint.
+        error = measurement - self.cfg.setpoint
+
+        if not self.initialized:
+            self.prev_error = error
+            self.prev_measurement = measurement
+            self.initialized = True
+
+        # Derivative on measurement (same sign convention as error above).
+        raw_derivative = (measurement - self.prev_measurement) / dt
+        alpha = self.cfg.derivative_filter_tau / (self.cfg.derivative_filter_tau + dt)
+        self.filtered_derivative = alpha * self.filtered_derivative + (1.0 - alpha) * raw_derivative
+
+        p_term = self.cfg.kp * error
+        d_term = self.cfg.kd * self.filtered_derivative
+
+        self.integral += error * dt
+        self.integral = float(
+            np.clip(self.integral, self.cfg.integral_limits[0], self.cfg.integral_limits[1])
+        )
+        i_term = self.cfg.ki * self.integral
+
+        unsat = p_term + i_term + d_term
+        output = float(np.clip(unsat, self.cfg.output_limits[0], self.cfg.output_limits[1]))
+
+        # Back-calculation anti-windup: pull integrator toward saturated output.
+        if self.cfg.ki != 0.0:
+            correction = (output - unsat) * self.cfg.anti_windup_gain / self.cfg.ki
+            self.integral += correction * dt
+            self.integral = float(
+                np.clip(self.integral, self.cfg.integral_limits[0], self.cfg.integral_limits[1])
+            )
+            i_term = self.cfg.ki * self.integral
+            unsat = p_term + i_term + d_term
+            output = float(np.clip(unsat, self.cfg.output_limits[0], self.cfg.output_limits[1]))
+
+        self.prev_error = error
+        self.prev_measurement = measurement
+
+        self.last_terms = {
+            "error": float(error),
+            "p_term": float(p_term),
+            "i_term": float(i_term),
+            "d_term": float(d_term),
+            "output": float(output),
+        }
+        return output
