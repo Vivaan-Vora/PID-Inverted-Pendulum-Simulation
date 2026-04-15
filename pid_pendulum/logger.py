@@ -117,3 +117,35 @@ class SimulationLogger:
             steady_state_error_deg=float(np.degrees(steady_state)),
         )
 
+    def save_metrics_json(self, path: Path, metrics: StepResponseMetrics) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8") as f:
+            json.dump(asdict(metrics), f, indent=2)
+
+    def save_summary_plot(self, path: Path, title: str = "Pendulum Run Summary") -> None:
+        if plt is None or not self.rows:
+            return
+
+        t = np.array([r["time_s"] for r in self.rows], dtype=float)
+        theta = np.array([r["theta_deg"] for r in self.rows], dtype=float)
+        theta_dot = np.array([r["theta_dot_degps"] for r in self.rows], dtype=float)
+        u = np.array([r["control_output_n"] for r in self.rows], dtype=float)
+        err = np.array([r["error_deg"] for r in self.rows], dtype=float)
+
+        fig, axs = plt.subplots(4, 1, figsize=(10, 8), sharex=True)
+        fig.suptitle(title)
+        axs[0].plot(t, theta, color="tab:red")
+        axs[0].set_ylabel("theta [deg]")
+        axs[1].plot(t, theta_dot, color="tab:orange")
+        axs[1].set_ylabel("theta dot [deg/s]")
+        axs[2].plot(t, u, color="tab:blue")
+        axs[2].set_ylabel("u [N]")
+        axs[3].plot(t, err, color="tab:green")
+        axs[3].set_ylabel("error [deg]")
+        axs[3].set_xlabel("time [s]")
+        for ax in axs:
+            ax.grid(alpha=0.3)
+        fig.tight_layout(rect=[0, 0.02, 1, 0.97])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(path, dpi=150)
+        plt.close(fig)
