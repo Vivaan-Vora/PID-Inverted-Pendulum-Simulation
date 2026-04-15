@@ -57,3 +57,12 @@ class SimulationLogger:
             }
         )
 
+    def save_csv(self, path: Path) -> None:
+        if not self.rows:
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=list(self.rows[0].keys()))
+            writer.writeheader()
+            writer.writerows(self.rows)
+
