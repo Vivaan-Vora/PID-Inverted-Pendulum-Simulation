@@ -16,3 +16,15 @@ except Exception:  # pragma: no cover
     plt = None
 
 
+@dataclass
+class StepResponseMetrics:
+    recovery_time_s: float | None
+    overshoot_percent: float
+    steady_state_error_rad: float
+    steady_state_error_deg: float
+
+
+class SimulationLogger:
+    def __init__(self) -> None:
+        self.rows: List[Dict[str, float]] = []
+
