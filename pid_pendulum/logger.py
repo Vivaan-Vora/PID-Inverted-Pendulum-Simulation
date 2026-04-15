@@ -66,3 +66,54 @@ class SimulationLogger:
             writer.writeheader()
             writer.writerows(self.rows)
 
+    def compute_step_metrics(
+        self,
+        disturbance_time: float,
+        disturbance_duration_s: float = 0.0,
+        settle_tolerance_rad: float = np.deg2rad(2.0),
+        settle_window_s: float = 0.5,
+    ) -> StepResponseMetrics:
+        if not self.rows:
+            return StepResponseMetrics(None, 0.0, 0.0, 0.0)
+
+        t = np.array([r["time_s"] for r in self.rows], dtype=float)
+        e = np.array([r["error_rad"] for r in self.rows], dtype=float)
+        idx = np.where(t >= disturbance_time)[0]
+        if idx.size == 0:
+            return StepResponseMetrics(None, 0.0, float(np.mean(np.abs(e[-20:]))), float(np.degrees(np.mean(np.abs(e[-20:])))))
+
+        disturbance_end = disturbance_time + max(0.0, disturbance_duration_s)
+        during_mask = (t >= disturbance_time) & (t <= disturbance_end + 1e-12)
+        after_mask = t >= disturbance_end
+        post_t = t[after_mask]
+        post_e = np.abs(e[after_mask])
+        if post_e.size == 0:
+            post_t = t[idx[0] :]
+            post_e = np.abs(e[idx[0] :])
+
+        if np.any(during_mask):
+            peak_during = float(np.max(np.abs(e[during_mask])))
+        else:
+            peak_during = float(post_e[0])
+        peak_after = float(np.max(post_e))
+        denom = max(peak_during, 1e-6)
+        overshoot = max(0.0, (peak_after - peak_during) / denom * 100.0)
+
+        dt = float(np.mean(np.diff(t))) if t.size > 1 else 0.01
+        window_n = max(1, int(settle_window_s / max(dt, 1e-6)))
+        recovery_time = None
+        for i in range(0, len(post_e) - window_n + 1):
+            if np.all(post_e[i : i + window_n] <= settle_tolerance_rad):
+                recovery_time = float(post_t[i] - disturbance_end)
+                break
+
+        tail_n = max(window_n, min(100, len(post_e)))
+        steady_state = float(np.mean(post_e[-tail_n:]))
+
+        return StepResponseMetrics(
+            recovery_time_s=recovery_time,
+            overshoot_percent=float(overshoot),
+            steady_state_error_rad=steady_state,
+            steady_state_error_deg=float(np.degrees(steady_state)),
+        )
+
