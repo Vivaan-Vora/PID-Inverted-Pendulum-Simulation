@@ -41,3 +41,11 @@ class PendulumVisualizer:
         else:
             self.enabled = False
 
+    def process_events(self) -> bool:
+        if not self.enabled:
+            return True
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return False
+        return True
+
