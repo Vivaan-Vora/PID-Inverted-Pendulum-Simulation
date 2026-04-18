@@ -101,3 +101,6 @@ class PendulumVisualizer:
         pygame.display.flip()
         self.clock.tick(self.cfg.target_fps)
 
+    def close(self) -> None:
+        if self.enabled and pygame is not None:
+            pygame.quit()
