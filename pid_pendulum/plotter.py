@@ -16,3 +16,9 @@ except Exception:  # pragma: no cover - optional when running headless
     Slider = None
 
 
+@dataclass
+class PlotConfig:
+    window_seconds: float = 10.0
+    max_points: int = 1200
+
+
