@@ -70,3 +70,34 @@ class RealTimePlotter:
             self.slider_ki = Slider(ax_ki, "Ki", 0.0, 60.0, valinit=self.gains["ki"])
             self.slider_kd = Slider(ax_kd, "Kd", 0.0, 30.0, valinit=self.gains["kd"])
 
+    def update(self, sim_time: float, theta: float, theta_dot: float, control: float, error: float) -> None:
+        self.time_data.append(sim_time)
+        self.theta_data.append(np.degrees(theta))
+        self.theta_dot_data.append(np.degrees(theta_dot))
+        self.control_data.append(control)
+        self.error_data.append(np.degrees(error))
+
+        if not self.enabled or self.fig is None or self.axs is None:
+            return
+
+        t = np.array(self.time_data, dtype=float)
+        y_series = [
+            np.array(self.theta_data, dtype=float),
+            np.array(self.theta_dot_data, dtype=float),
+            np.array(self.control_data, dtype=float),
+            np.array(self.error_data, dtype=float),
+        ]
+
+        if t.size < 2:
+            return
+
+        for ax, line, y in zip(self.axs, self.lines, y_series):
+            line.set_data(t, y)
+            t_min = max(0.0, sim_time - self.cfg.window_seconds)
+            ax.set_xlim(t_min, t_min + self.cfg.window_seconds)
+            y_pad = max(1e-3, 0.1 * (np.max(y) - np.min(y) + 1e-6))
+            ax.set_ylim(np.min(y) - y_pad, np.max(y) + y_pad)
+
+        self.fig.canvas.draw_idle()
+        self.fig.canvas.flush_events()
+
