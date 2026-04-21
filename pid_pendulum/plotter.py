@@ -108,3 +108,7 @@ class RealTimePlotter:
             self.gains["kd"] = float(self.slider_kd.val)
         return dict(self.gains)
 
+    def close(self) -> None:
+        if self.enabled and plt is not None:
+            plt.ioff()
+            plt.close(self.fig)
