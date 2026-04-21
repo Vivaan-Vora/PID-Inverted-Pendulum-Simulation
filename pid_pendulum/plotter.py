@@ -101,3 +101,10 @@ class RealTimePlotter:
         self.fig.canvas.draw_idle()
         self.fig.canvas.flush_events()
 
+    def get_slider_gains(self) -> Dict[str, float]:
+        if self.enabled and self.slider_kp and self.slider_ki and self.slider_kd:
+            self.gains["kp"] = float(self.slider_kp.val)
+            self.gains["ki"] = float(self.slider_ki.val)
+            self.gains["kd"] = float(self.slider_kd.val)
+        return dict(self.gains)
+
