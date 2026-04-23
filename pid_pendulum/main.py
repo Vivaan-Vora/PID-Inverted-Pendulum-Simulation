@@ -44,3 +44,14 @@ def build_initial_state(cfg: Dict[str, Any], rng: np.random.Generator) -> np.nda
     return state
 
 
+def disturbance_force(sim_time: float, cfg: Dict[str, Any]) -> float:
+    if not cfg.get("enabled", True):
+        return 0.0
+    t0 = float(cfg.get("time_s", 6.0))
+    dt = float(cfg.get("duration_s", 0.08))
+    amp = float(cfg.get("force_n", 10.0))
+    if t0 <= sim_time < t0 + dt:
+        return amp
+    return 0.0
+
+
