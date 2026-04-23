@@ -55,3 +55,19 @@ def disturbance_force(sim_time: float, cfg: Dict[str, Any]) -> float:
     return 0.0
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="PID inverted pendulum simulation")
+    parser.add_argument("--config", type=str, default="config.json", help="Path to JSON config")
+    parser.add_argument("--headless", action="store_true", help="Disable pygame + interactive plots")
+    parser.add_argument("--duration", type=float, default=None, help="Override run duration [s]")
+    parser.add_argument("--seed", type=int, default=None, help="Override random seed")
+    parser.add_argument("--no-realtime", action="store_true", help="Run as fast as possible")
+    parser.add_argument(
+        "--save-plot",
+        type=str,
+        default=None,
+        help="Save a static summary plot at the end of the run",
+    )
+    return parser.parse_args()
+
+
