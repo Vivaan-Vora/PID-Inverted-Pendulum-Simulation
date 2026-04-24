@@ -71,3 +71,124 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def main() -> None:
+    args = parse_args()
+    config_path = Path(args.config).resolve()
+    cfg = load_config(config_path)
+
+    sim_cfg = cfg["simulation"]
+    dt = float(sim_cfg["dt"])
+    duration = float(args.duration if args.duration is not None else sim_cfg["duration_s"])
+    method = sim_cfg.get("integrator", "rk4")
+
+    seed = int(args.seed if args.seed is not None else sim_cfg.get("seed", 11))
+    rng = np.random.default_rng(seed)
+
+    params = PendulumParams(**cfg["physics"])
+    state = build_initial_state(cfg, rng)
+
+    pid_cfg = PIDConfig(**cfg["pid"])
+    controller = PIDController(pid_cfg)
+
+    vis_cfg = VisualConfig(**cfg["visualization"]["pygame"])
+    plot_cfg = PlotConfig(**cfg["visualization"]["plotter"])
+
+    headless = bool(args.headless or sim_cfg.get("headless", False))
+    plotter = RealTimePlotter(
+        plot_cfg,
+        initial_gains={"kp": pid_cfg.kp, "ki": pid_cfg.ki, "kd": pid_cfg.kd},
+        enabled=not headless,
+    )
+    visualizer = PendulumVisualizer(vis_cfg, enabled=not headless)
+    logger = SimulationLogger()
+
+    # Optional LQR benchmark for comparison/debugging (not used as controller).
+    lqr_gain = compute_lqr_gain(params)
+    if lqr_gain is not None and cfg.get("reference_lqr", {}).get("enabled", False):
+        print(f"LQR reference gain available: {np.array2string(lqr_gain, precision=3)}")
+
+    disturbance_cfg = cfg["disturbance"]
+    max_angle_deg = float(sim_cfg.get("max_angle_before_fall_deg", 75.0))
+    stop_on_fall = bool(sim_cfg.get("stop_on_fall", False))
+
+    sim_time = 0.0
+    step_count = int(duration / dt)
+    wall_start = time.perf_counter()
+
+    for k in range(step_count):
+        if not visualizer.process_events():
+            print("Simulation stopped by window close.")
+            break
+
+        gains = plotter.get_slider_gains()
+        controller.set_gains(gains["kp"], gains["ki"], gains["kd"])
+
+        theta = state[2]
+        theta_dot = state[3]
+        u_pid = controller.compute(measurement=theta, dt=dt)
+        d_force = disturbance_force(sim_time, disturbance_cfg)
+        u_total = u_pid + d_force
+
+        logger.log(
+            t=sim_time,
+            x=state[0],
+            x_dot=state[1],
+            theta=state[2],
+            theta_dot=state[3],
+            disturbance=d_force,
+            pid_terms=controller.last_terms,
+        )
+        plotter.update(
+            sim_time=sim_time,
+            theta=theta,
+            theta_dot=theta_dot,
+            control=u_pid,
+            error=controller.last_terms["error"],
+        )
+        visualizer.draw(state, control_force=u_total, sim_time=sim_time, gains=gains)
+
+        state = integrate(state, u_total, dt=dt, params=params, method=method)
+        sim_time = (k + 1) * dt
+
+        if stop_on_fall and abs(np.degrees(state[2])) > max_angle_deg:
+            print(f"Pendulum exceeded {max_angle_deg:.1f} deg. Stopping run.")
+            break
+
+        if not args.no_realtime and not headless:
+            target = wall_start + sim_time
+            sleep_time = target - time.perf_counter()
+            if sleep_time > 0:
+                time.sleep(sleep_time)
+
+    visualizer.close()
+    plotter.close()
+
+    now = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+    logs_dir = (config_path.parent / cfg["logging"]["output_dir"]).resolve()
+    csv_path = logs_dir / f"run_{now}.csv"
+    metrics_path = logs_dir / f"run_{now}_metrics.json"
+    logger.save_csv(csv_path)
+
+    metrics = logger.compute_step_metrics(
+        disturbance_time=float(disturbance_cfg.get("time_s", duration / 2.0)),
+        disturbance_duration_s=float(disturbance_cfg.get("duration_s", 0.0)),
+        settle_tolerance_rad=float(np.deg2rad(cfg["logging"].get("settle_tolerance_deg", 2.0))),
+        settle_window_s=float(cfg["logging"].get("settle_window_s", 0.5)),
+    )
+    logger.save_metrics_json(metrics_path, metrics)
+
+    if args.save_plot:
+        logger.save_summary_plot(Path(args.save_plot).resolve(), title="Pendulum Run Summary")
+
+    print(f"Run complete. CSV: {csv_path}")
+    print(f"Metrics: {metrics_path}")
+    print(
+        "Step response => "
+        f"recovery_time_s={metrics.recovery_time_s}, "
+        f"overshoot_percent={metrics.overshoot_percent:.2f}, "
+        f"steady_state_error_deg={metrics.steady_state_error_deg:.3f}"
+    )
+
+
+if __name__ == "__main__":
+    main()
